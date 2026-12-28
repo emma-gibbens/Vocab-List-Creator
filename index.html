@@ -69,6 +69,10 @@
     font: 600 1.25rem/1.3 var(--serif);
   }
 
+  .header-right { display: flex; align-items: center; gap: .9rem; }
+  .sync-status { font-size: .85rem; color: var(--ink-soft); }
+  .sync-status.problem { color: var(--miss); font-weight: 600; }
+
   .tabs {
     display: flex;
     gap: 1.5rem;
@@ -287,6 +291,8 @@
 
   dialog {
     width: min(34rem, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
     padding: 1.25rem;
     color: var(--ink);
     background: var(--page);
@@ -329,7 +335,10 @@
 <div class="app">
   <header>
     <h1>Word log</h1>
-    <button class="link-btn" id="settingsBtn" type="button">Settings</button>
+    <div class="header-right">
+      <span class="sync-status" id="syncStatus" role="status"></span>
+      <button class="link-btn" id="settingsBtn" type="button">Settings</button>
+    </div>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Sections">
@@ -407,6 +416,27 @@
 
   <hr class="divider">
 
+  <h2>Save to GitHub</h2>
+  <p class="note">
+    Keep your words in a GitHub repo so every device shows the same list.
+    Use a separate private repo for this, not the one that hosts the site.
+  </p>
+  <label for="syncRepo">Repository
+    <input type="text" id="syncRepo" placeholder="yourusername/word-log-data" autocomplete="off" spellcheck="false">
+  </label>
+  <label for="syncPath">File name
+    <input type="text" id="syncPath" placeholder="word-log.json" autocomplete="off" spellcheck="false">
+  </label>
+  <label for="syncToken">Access token
+    <input type="password" id="syncToken" autocomplete="off" spellcheck="false">
+  </label>
+  <div class="row">
+    <button class="btn" type="button" id="saveSync">Save and sync</button>
+    <button class="btn quiet" type="button" id="stopSync">Turn off sync</button>
+  </div>
+
+  <hr class="divider">
+
   <h2>Back up your words</h2>
   <p class="note">Words live in this browser only. Export a file to back them up or move them to another device.</p>
   <div class="row">
@@ -452,6 +482,7 @@
   // ---------- Constants ----------
   var STORE_KEY = 'word-log-v1';
   var API_KEY_KEY = 'word-log-mw-key';
+  var SYNC_KEY = 'word-log-sync';
   // Days until a card comes back, by box. Box 0 means "due right now".
   var INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
   var MAX_BOX = INTERVAL_DAYS.length - 1;
@@ -461,7 +492,8 @@
   var TRIM_CHARS = '.,;:!?()[]{}"\'\u201C\u201D\u2018\u2019\u2026\u2014\u2013';
 
   // ---------- State ----------
-  var state = { words: [], reader: { text: '', source: '' } };
+  // words and deleted are synced to GitHub. reader stays on this device.
+  var state = { words: [], deleted: {}, reader: { text: '', source: '' } };
   var storageWarned = false;
   var pending = null;        // the current selection in the reader
   var barPressed = false;    // true while the Save bar is being tapped
@@ -513,6 +545,20 @@
     return null;
   }
 
+  function indexOfId(id) {
+    for (var i = 0; i < state.words.length; i++) {
+      if (state.words[i].id === id) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  // Marks an entry as changed now, so the newest edit wins when devices sync.
+  function touch(entry) {
+    entry.updated = Date.now();
+  }
+
   function showToast(message) {
     var toast = $('toast');
     toast.textContent = message;
@@ -538,6 +584,9 @@
           state.words.push(normalizeEntry(parsed.words[i]));
         }
       }
+      if (parsed && parsed.deleted && typeof parsed.deleted === 'object') {
+        state.deleted = parsed.deleted;
+      }
       if (parsed && parsed.reader && typeof parsed.reader.text === 'string') {
         state.reader = { text: parsed.reader.text, source: parsed.reader.source || '' };
       }
@@ -546,7 +595,7 @@
     }
   }
 
-  function saveState() {
+  function saveLocal() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
     } catch (err) {
@@ -555,6 +604,11 @@
         showToast('This browser is blocking storage, so words won\u2019t be kept. Use Export in Settings to back up.');
       }
     }
+  }
+
+  function saveState() {
+    saveLocal();
+    scheduleSync();
   }
 
   function getApiKey() {
@@ -588,6 +642,7 @@
       defNote: raw.defNote || '',
       suggestions: [],
       created: typeof raw.created === 'number' ? raw.created : Date.now(),
+      updated: typeof raw.updated === 'number' ? raw.updated : (typeof raw.created === 'number' ? raw.created : Date.now()),
       box: typeof raw.box === 'number' ? raw.box : 0,
       due: typeof raw.due === 'number' ? raw.due : Date.now()
     };
@@ -1072,6 +1127,7 @@
     }
 
     await lookupDefinition(entry);
+    touch(entry);
     saveState();
     refreshAll();
 
@@ -1168,6 +1224,7 @@
       lookupBtn.disabled = true;
       lookupBtn.textContent = 'Looking up\u2026';
       await lookupDefinition(entry);
+      touch(entry);
       saveState();
       refreshAll();
       if (entry.defStatus !== 'ok') {
@@ -1196,6 +1253,7 @@
         }
       }
       state.words = kept;
+      state.deleted[entry.id] = Date.now();
       saveState();
       refreshAll();
     });
@@ -1249,6 +1307,7 @@
     entry.word = word;
     entry.context = context;
     entry.source = source;
+    touch(entry);
     if (defsChanged) {
       entry.defs = defs;
       if (defs.length > 0) {
@@ -1266,6 +1325,7 @@
 
     if (entry.defs.length === 0 && (isNew || defsChanged)) {
       await lookupDefinition(entry);
+      touch(entry);
       saveState();
       refreshAll();
       if (entry.defStatus !== 'ok') {
@@ -1438,6 +1498,7 @@
         entry.due = Date.now();
         session.queue.push(id);   // see it again before the session ends
       }
+      touch(entry);
       saveState();
     }
 
@@ -1479,6 +1540,10 @@
   // ---------- Settings, export, import ----------
   function openSettings() {
     $('keyInput').value = getApiKey();
+    var cfg = getSyncConfig();
+    $('syncRepo').value = cfg ? cfg.repo : '';
+    $('syncPath').value = cfg ? cfg.path : '';
+    $('syncToken').value = cfg ? cfg.token : '';
     $('settingsDialog').showModal();
   }
 
@@ -1523,6 +1588,297 @@
       }
     };
     reader.readAsText(file);
+  }
+
+  // ---------- GitHub sync ----------
+  // The words are stored as one JSON file in a GitHub repo, read and written
+  // through GitHub's REST API. This device's storage is only a local copy.
+  var syncing = false;
+  var syncAgain = false;
+  var syncTimer = null;
+  var remoteSha = null;
+  var lastRemoteText = '';
+  var lastSyncStart = 0;
+
+  function getSyncConfig() {
+    try {
+      var raw = localStorage.getItem(SYNC_KEY);
+      if (!raw) {
+        return null;
+      }
+      var cfg = JSON.parse(raw);
+      if (cfg && cfg.repo && cfg.token) {
+        return { repo: cfg.repo, path: cfg.path || 'word-log.json', token: cfg.token };
+      }
+    } catch (err) {
+      console.warn('Could not read sync settings', err);
+    }
+    return null;
+  }
+
+  function setSyncStatus(text, isProblem) {
+    var el = $('syncStatus');
+    el.textContent = text;
+    if (isProblem) {
+      el.classList.add('problem');
+    } else {
+      el.classList.remove('problem');
+    }
+  }
+
+  function toBase64(str) {
+    var bytes = new TextEncoder().encode(str);
+    var binary = '';
+    for (var i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary);
+  }
+
+  function fromBase64(b64) {
+    var binary = atob(b64.replace(/\s/g, ''));
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+
+  function serializeForRemote() {
+    var words = state.words.slice().sort(function (a, b) {
+      if (a.created !== b.created) {
+        return a.created - b.created;
+      }
+      return a.id < b.id ? -1 : 1;
+    });
+
+    var ids = Object.keys(state.deleted).sort();
+    var deleted = {};
+    for (var i = 0; i < ids.length; i++) {
+      deleted[ids[i]] = state.deleted[ids[i]];
+    }
+
+    return JSON.stringify({ version: 1, words: words, deleted: deleted }, null, 2) + '\n';
+  }
+
+  function fileUrl(cfg) {
+    return 'https://api.github.com/repos/' + cfg.repo + '/contents/' + encodeURI(cfg.path);
+  }
+
+  function githubRequest(cfg, method, url, body) {
+    var options = {
+      method: method,
+      cache: 'no-store',
+      headers: {
+        'Authorization': 'Bearer ' + cfg.token,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      }
+    };
+    if (body) {
+      options.body = body;
+      options.headers['Content-Type'] = 'application/json';
+    }
+    return fetch(url, options);
+  }
+
+  function syncErrorFor(status) {
+    if (status === 401) {
+      return new Error('GitHub rejected the token. It may be wrong or expired.');
+    }
+    if (status === 403) {
+      return new Error('The token isn\u2019t allowed to do that. It needs Contents: read and write on this repo.');
+    }
+    if (status === 404) {
+      return new Error('GitHub can\u2019t find that repo, or the token can\u2019t see it.');
+    }
+    return new Error('GitHub returned an error (' + status + ').');
+  }
+
+  async function pullRemote(cfg) {
+    var response = await githubRequest(cfg, 'GET', fileUrl(cfg));
+    if (response.status === 404) {
+      remoteSha = null;
+      lastRemoteText = '';
+      return null;
+    }
+    if (!response.ok) {
+      throw syncErrorFor(response.status);
+    }
+    var data = await response.json();
+    if (!data.content) {
+      throw new Error('The data file on GitHub is too large to read (over 1 MB).');
+    }
+    var text = fromBase64(data.content);
+    var parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      throw new Error('The data file on GitHub isn\u2019t valid JSON, so nothing was changed.');
+    }
+    remoteSha = data.sha;
+    lastRemoteText = text;
+    return parsed;
+  }
+
+  async function pushRemote(cfg, payload) {
+    var body = {
+      message: 'Update word log (' + state.words.length + ' words)',
+      content: toBase64(payload)
+    };
+    if (remoteSha) {
+      body.sha = remoteSha;
+    }
+    var response = await githubRequest(cfg, 'PUT', fileUrl(cfg), JSON.stringify(body));
+    if (response.status === 409 || response.status === 422) {
+      return 'conflict';
+    }
+    if (!response.ok) {
+      throw syncErrorFor(response.status);
+    }
+    var data = await response.json();
+    remoteSha = data.content.sha;
+    lastRemoteText = payload;
+    return 'ok';
+  }
+
+  // Combines the GitHub copy with this device's copy. For a word that exists
+  // in both, whichever was changed most recently wins.
+  function mergeRemote(remote) {
+    var remoteDeleted = remote.deleted || {};
+    var deletedIds = Object.keys(remoteDeleted);
+    for (var i = 0; i < deletedIds.length; i++) {
+      if (!state.deleted[deletedIds[i]]) {
+        state.deleted[deletedIds[i]] = remoteDeleted[deletedIds[i]];
+      }
+    }
+
+    var remoteWords = Array.isArray(remote.words) ? remote.words : [];
+    for (var r = 0; r < remoteWords.length; r++) {
+      var incoming = normalizeEntry(remoteWords[r]);
+      if (incoming.word === '' || state.deleted[incoming.id]) {
+        continue;
+      }
+      var index = indexOfId(incoming.id);
+      if (index === -1) {
+        state.words.push(incoming);
+      } else if (incoming.updated > state.words[index].updated) {
+        state.words[index] = incoming;
+      }
+    }
+
+    var kept = [];
+    for (var k = 0; k < state.words.length; k++) {
+      if (!state.deleted[state.words[k].id]) {
+        kept.push(state.words[k]);
+      }
+    }
+    state.words = kept;
+  }
+
+  async function syncNow() {
+    var cfg = getSyncConfig();
+    if (!cfg) {
+      setSyncStatus('', false);
+      return;
+    }
+    if (syncing) {
+      syncAgain = true;
+      return;
+    }
+
+    syncing = true;
+    lastSyncStart = Date.now();
+    setSyncStatus('Syncing\u2026', false);
+
+    try {
+      for (var attempt = 0; attempt < 3; attempt++) {
+        var remote = await pullRemote(cfg);
+        if (remote) {
+          mergeRemote(remote);
+        }
+        var payload = serializeForRemote();
+        if (payload === lastRemoteText) {
+          break;
+        }
+        var result = await pushRemote(cfg, payload);
+        if (result === 'ok') {
+          break;
+        }
+        if (attempt === 2) {
+          throw new Error('GitHub kept reporting a conflict. Try again in a moment.');
+        }
+      }
+      saveLocal();
+      refreshAll();
+      setSyncStatus('Saved to GitHub', false);
+    } catch (err) {
+      setSyncStatus('Not synced', true);
+      if (err instanceof TypeError) {
+        showToast('Couldn\u2019t reach GitHub. Your words are safe on this device and will sync later.');
+      } else {
+        showToast(err.message);
+      }
+    } finally {
+      syncing = false;
+      if (syncAgain) {
+        syncAgain = false;
+        scheduleSync();
+      }
+    }
+  }
+
+  function scheduleSync() {
+    if (!getSyncConfig()) {
+      return;
+    }
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+    }
+    setSyncStatus('Changes not saved yet', false);
+    syncTimer = setTimeout(syncNow, 2000);
+  }
+
+  function saveSyncSettings() {
+    var repo = $('syncRepo').value.trim();
+    var path = $('syncPath').value.trim() || 'word-log.json';
+    var token = $('syncToken').value.trim();
+
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+      showToast('Enter the repository as owner/name, like yourusername/word-log-data.');
+      return;
+    }
+    if (token === '') {
+      showToast('Paste your GitHub access token.');
+      return;
+    }
+
+    try {
+      localStorage.setItem(SYNC_KEY, JSON.stringify({ repo: repo, path: path, token: token }));
+    } catch (err) {
+      showToast('This browser blocked saving the sync settings.');
+      return;
+    }
+
+    remoteSha = null;
+    lastRemoteText = '';
+    syncNow();
+  }
+
+  function stopSync() {
+    try {
+      localStorage.removeItem(SYNC_KEY);
+    } catch (err) {
+      console.warn('Could not clear sync settings', err);
+    }
+    if (syncTimer) {
+      clearTimeout(syncTimer);
+    }
+    $('syncRepo').value = '';
+    $('syncPath').value = '';
+    $('syncToken').value = '';
+    setSyncStatus('', false);
+    showToast('Sync is off. Your words stay on this device.');
   }
 
   // ---------- Wire everything up ----------
@@ -1602,11 +1958,22 @@
 
     document.addEventListener('keydown', onKeyDown);
 
+    $('saveSync').addEventListener('click', saveSyncSettings);
+    $('stopSync').addEventListener('click', stopSync);
+
+    // Pick up changes made on another device when you come back to this tab.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && getSyncConfig() && Date.now() - lastSyncStart > 30000) {
+        syncNow();
+      }
+    });
+
     if (state.reader.text) {
       $('pasteInput').value = state.reader.text;
       $('sourceInput').value = state.reader.source;
     }
     refreshAll();
+    syncNow();
   }
 
   init();

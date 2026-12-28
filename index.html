@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E9EEEC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Word log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #E9EEEC;
+    --page: #F8FAF9;
+    --ink: #1B2B34;
+    --ink-soft: #52636B;
+    --line: #CBD5D2;
+    --pencil: #2F4F9B;
+    --hl: #FFE34D;
+    --hl-ink: #1B2B34;
+    --miss: #9C2F3A;
+    --hit: #2B6A4D;
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #12191C;
+      --page: #1A2428;
+      --ink: #E6EEEB;
+      --ink-soft: #9DB0B0;
+      --line: #2E3C41;
+      --pencil: #8FA9F0;
+      --miss: #E58A92;
+      --hit: #6FC79A;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.5 var(--sans);
+  }
+
+  .app {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: calc(1rem + env(safe-area-inset-top, 0px)) 1rem calc(7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  h1 {
+    margin: 0;
+    font: 600 1.75rem/1.2 var(--serif);
+  }
+  h2 {
+    margin: 0 0 .75rem;
+    font: 600 1.25rem/1.3 var(--serif);
+  }
+
+  .tabs {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: .75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+    padding: .6rem 0;
+    font: inherit;
+    color: var(--ink-soft);
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--ink);
+  }
+  .count {
+    margin-left: .35rem;
+    font-size: .85rem;
+    color: var(--ink-soft);
+  }
+  .count.due {
+    background: var(--hl);
+    color: var(--hl-ink);
+    padding: 0 .4rem;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+
+  .panel {
+    margin-top: 1rem;
+    padding: 1.25rem;
+    background: var(--page);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  label {
+    display: block;
+    margin-bottom: .9rem;
+    font-weight: 500;
+    font-size: .95rem;
+  }
+  input[type="text"], input[type="search"], input[type="password"], textarea {
+    display: block;
+    width: 100%;
+    margin-top: .3rem;
+    padding: .6rem .7rem;
+    font: inherit;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  textarea { resize: vertical; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+    outline: 3px solid var(--pencil);
+    outline-offset: 2px;
+  }
+
+  .btn {
+    font: inherit;
+    font-weight: 600;
+    padding: .6rem 1rem;
+    border-radius: 4px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--page);
+    cursor: pointer;
+  }
+  .btn.quiet { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.miss { background: transparent; color: var(--miss); border-color: var(--miss); }
+  .btn.hit { background: var(--hit); border-color: var(--hit); color: var(--page); }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .link-btn {
+    background: none;
+    border: 0;
+    padding: .25rem 0;
+    font: inherit;
+    font-size: .9rem;
+    color: var(--pencil);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .link-btn.danger { color: var(--miss); }
+
+  .note { font-size: .9rem; color: var(--ink-soft); margin: 0 0 .9rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+
+  /* Reading */
+  .reader-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    font-size: .9rem;
+    color: var(--ink-soft);
+  }
+  .reader-head a { color: var(--pencil); overflow-wrap: anywhere; }
+  .reader {
+    max-width: 62ch;
+    font: 400 1.25rem/1.75 var(--serif);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .reader ::selection, .reader::selection { background: #B9CCFF; color: #10203F; }
+  @media (prefers-color-scheme: dark) {
+    .reader ::selection, .reader::selection { background: #3F5BA8; color: #fff; }
+  }
+
+  mark.saved {
+    color: var(--hl-ink);
+    background: linear-gradient(180deg, transparent 10%, var(--hl) 10%, var(--hl) 92%, transparent 92%);
+    border-radius: 2px 6px 3px 5px;
+    padding: 0 .15em;
+  }
+
+  .savebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 2rem);
+    max-width: 40rem;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: .75rem 1rem;
+    background: var(--page);
+    border: 1px solid var(--ink);
+    border-radius: 6px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+  }
+  .savebar p {
+    flex: 1;
+    margin: 0;
+    font: 400 .95rem/1.4 var(--serif);
+    color: var(--ink-soft);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .savebar .btn { white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Word list */
+  .toolbar { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .5rem; }
+  .toolbar input { margin-top: 0; }
+  .word-list { list-style: none; margin: 0; padding: 0; }
+  .word-list li { padding: 1.1rem 0; border-top: 1px solid var(--line); }
+  .word-list li:first-child { border-top: 0; }
+  .word-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; }
+  .word-title { font: 600 1.5rem/1.3 var(--serif); }
+  .word-pos { font: italic 400 1rem var(--serif); color: var(--ink-soft); }
+  .word-pron { font-size: .85rem; color: var(--ink-soft); }
+  .word-from { font-size: .85rem; color: var(--ink-soft); }
+  .defs { margin: .4rem 0 .6rem; padding-left: 1.2rem; font: 400 1.05rem/1.55 var(--serif); }
+  .defs.single { list-style: none; padding-left: 0; }
+  .context {
+    margin: .5rem 0;
+    padding-left: .8rem;
+    border-left: 3px solid var(--line);
+    font: 400 1.05rem/1.6 var(--serif);
+    color: var(--ink-soft);
+  }
+  .source { font-size: .85rem; color: var(--ink-soft); margin: 0 0 .4rem; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+
+  /* Review */
+  .progress { font-size: .9rem; color: var(--ink-soft); margin: 0 0 .75rem; }
+  .index-card {
+    padding: .25rem 1.1rem 1rem;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .card-text {
+    margin: 0;
+    padding: 0 .1rem;
+    min-height: 6.6rem;
+    font: 400 1.35rem/2.2rem var(--serif);
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(2.2rem - 1px),
+      var(--line) calc(2.2rem - 1px),
+      var(--line) 2.2rem
+    );
+  }
+  .card-text mark.saved { background: linear-gradient(180deg, transparent 14%, var(--hl) 14%, var(--hl) 90%, transparent 90%); }
+  .blank {
+    display: inline-block;
+    min-width: 6.5ch;
+    height: 1.1em;
+    margin: 0 .15rem;
+    border-bottom: 2px solid var(--ink);
+    vertical-align: -0.15em;
+  }
+  .answer { margin-top: 1rem; }
+  .card-actions { display: flex; gap: .75rem; margin-top: 1.1rem; }
+  .card-actions .btn { flex: 1; }
+  .keys { margin: .9rem 0 0; font-size: .85rem; color: var(--ink-soft); }
+  @media (hover: none) { .keys { display: none; } }
+
+  .empty { margin: .5rem 0; color: var(--ink-soft); }
+
+  footer { margin-top: 1.5rem; font-size: .85rem; color: var(--ink-soft); }
+  footer a { color: var(--pencil); }
+
+  dialog {
+    width: min(34rem, calc(100vw - 2rem));
+    padding: 1.25rem;
+    color: var(--ink);
+    background: var(--page);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  .dialog-actions { display: flex; gap: .75rem; justify-content: flex-end; margin-top: 1rem; }
+  .divider { margin: 1.25rem 0; border: 0; border-top: 1px solid var(--line); }
+
+  .toast {
+    position: fixed;
+    top: calc(.75rem + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 2rem);
+    padding: .6rem 1rem;
+    background: var(--ink);
+    color: var(--page);
+    border-radius: 4px;
+    font-size: .95rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 560px) {
+    .panel { padding: 1rem; }
+    .reader { font-size: 1.15rem; }
+    .card-text { font-size: 1.2rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Word log</h1>
+    <button class="link-btn" id="settingsBtn" type="button">Settings</button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-view="read" id="tab-read" aria-selected="true">Read</button>
+    <button class="tab" role="tab" data-view="words" id="tab-words" aria-selected="false">Words<span class="count" id="wordCount"></span></button>
+    <button class="tab" role="tab" data-view="review" id="tab-review" aria-selected="false">Review<span class="count" id="dueCount"></span></button>
+  </nav>
+
+  <main>
+    <!-- READ -->
+    <section class="panel" id="view-read" role="tabpanel" aria-labelledby="tab-read">
+      <div id="readSetup">
+        <h2>Paste something you’re reading</h2>
+        <p class="note" id="keyNote" hidden>
+          Definitions need a Merriam-Webster key.
+          <button class="link-btn" type="button" id="keyNoteBtn">Add it in Settings</button>
+        </p>
+        <label for="sourceInput">Source (optional)
+          <input type="text" id="sourceInput" placeholder="Article title or link" autocomplete="off">
+        </label>
+        <label for="pasteInput">Text
+          <textarea id="pasteInput" rows="10" placeholder="Paste a paragraph or a whole article"></textarea>
+        </label>
+        <button class="btn" type="button" id="startReading">Start reading</button>
+      </div>
+
+      <div id="readerWrap" hidden>
+        <div class="reader-head">
+          <span id="readerSource"></span>
+          <button class="link-btn" type="button" id="editText">Change text</button>
+        </div>
+        <article class="reader" id="reader"></article>
+      </div>
+    </section>
+
+    <!-- WORDS -->
+    <section class="panel" id="view-words" role="tabpanel" aria-labelledby="tab-words" hidden>
+      <div class="toolbar">
+        <input type="search" id="wordSearch" placeholder="Search words, sentences, definitions" aria-label="Search saved words" autocomplete="off">
+        <button class="btn quiet" type="button" id="addManual">Add a word</button>
+      </div>
+      <ul class="word-list" id="wordList"></ul>
+    </section>
+
+    <!-- REVIEW -->
+    <section class="panel" id="view-review" role="tabpanel" aria-labelledby="tab-review" hidden>
+      <div id="reviewBody"></div>
+    </section>
+  </main>
+
+  <footer>
+    Definitions from <a href="https://www.merriam-webster.com" target="_blank" rel="noopener">Merriam-Webster’s Collegiate® Dictionary</a>.
+  </footer>
+</div>
+
+<!-- Appears when text is selected in the reader -->
+<div class="savebar" id="saveBar" hidden>
+  <p id="saveContext"></p>
+  <button class="btn" type="button" id="saveWordBtn">Save word</button>
+</div>
+
+<!-- Settings -->
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <label for="keyInput">Merriam-Webster API key
+    <input type="password" id="keyInput" autocomplete="off" spellcheck="false">
+  </label>
+  <p class="note">
+    Get a free key at <a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>
+    and choose the Collegiate Dictionary. The key is stored only in this browser, on this device.
+  </p>
+  <div class="row">
+    <button class="btn" type="button" id="saveKey">Save key</button>
+  </div>
+
+  <hr class="divider">
+
+  <h2>Back up your words</h2>
+  <p class="note">Words live in this browser only. Export a file to back them up or move them to another device.</p>
+  <div class="row">
+    <button class="btn quiet" type="button" id="exportBtn">Export words</button>
+    <button class="btn quiet" type="button" id="importBtn">Import words</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+  </div>
+
+  <div class="dialog-actions">
+    <button class="btn quiet" type="button" id="closeSettings">Close</button>
+  </div>
+</dialog>
+
+<!-- Add / edit a word -->
+<dialog id="entryDialog" aria-labelledby="entryTitle">
+  <form id="entryForm" method="dialog">
+    <h2 id="entryTitle">Add a word</h2>
+    <label for="edWord">Word or phrase
+      <input type="text" id="edWord" autocomplete="off" required>
+    </label>
+    <label for="edContext">Sentence you found it in
+      <textarea id="edContext" rows="3"></textarea>
+    </label>
+    <label for="edDefs">Definitions (one per line)
+      <textarea id="edDefs" rows="3" placeholder="Leave empty to look it up in Merriam-Webster"></textarea>
+    </label>
+    <label for="edSource">Source
+      <input type="text" id="edSource" autocomplete="off">
+    </label>
+    <div class="dialog-actions">
+      <button class="btn quiet" type="button" id="edCancel">Cancel</button>
+      <button class="btn" type="submit">Save word</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- Constants ----------
+  var STORE_KEY = 'word-log-v1';
+  var API_KEY_KEY = 'word-log-mw-key';
+  // Days until a card comes back, by box. Box 0 means "due right now".
+  var INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
+  var MAX_BOX = INTERVAL_DAYS.length - 1;
+  var MAX_PHRASE_WORDS = 5;
+  var ABBREVIATIONS = ['et al', 'e.g', 'i.e', 'fig', 'figs', 'vs', 'dr', 'mr', 'mrs', 'ms', 'cf', 'approx', 'ca', 'eq', 'ref'];
+  var CLOSERS = '"\'\u201D\u2019)]';
+  var TRIM_CHARS = '.,;:!?()[]{}"\'\u201C\u201D\u2018\u2019\u2026\u2014\u2013';
+
+  // ---------- State ----------
+  var state = { words: [], reader: { text: '', source: '' } };
+  var storageWarned = false;
+  var pending = null;        // the current selection in the reader
+  var barPressed = false;    // true while the Save bar is being tapped
+  var session = null;        // the current review session
+  var currentView = 'read';
+  var editingId = null;
+  var toastTimer = null;
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  // ---------- Small helpers ----------
+  function makeEl(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined && text !== null) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function newId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function startOfDayPlus(days) {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return d.getTime();
+  }
+
+  function shorten(str, maxLength) {
+    if (str.length <= maxLength) {
+      return str;
+    }
+    return str.slice(0, maxLength - 1) + '\u2026';
+  }
+
+  function findById(id) {
+    for (var i = 0; i < state.words.length; i++) {
+      if (state.words[i].id === id) {
+        return state.words[i];
+      }
+    }
+    return null;
+  }
+
+  function showToast(message) {
+    var toast = $('toast');
+    toast.textContent = message;
+    toast.classList.add('show');
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+    }
+    toastTimer = setTimeout(function () {
+      toast.classList.remove('show');
+    }, 3800);
+  }
+
+  // ---------- Storage ----------
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) {
+        return;
+      }
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.words)) {
+        for (var i = 0; i < parsed.words.length; i++) {
+          state.words.push(normalizeEntry(parsed.words[i]));
+        }
+      }
+      if (parsed && parsed.reader && typeof parsed.reader.text === 'string') {
+        state.reader = { text: parsed.reader.text, source: parsed.reader.source || '' };
+      }
+    } catch (err) {
+      console.warn('Could not load saved words', err);
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch (err) {
+      if (!storageWarned) {
+        storageWarned = true;
+        showToast('This browser is blocking storage, so words won\u2019t be kept. Use Export in Settings to back up.');
+      }
+    }
+  }
+
+  function getApiKey() {
+    try {
+      return localStorage.getItem(API_KEY_KEY) || '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function setApiKey(key) {
+    try {
+      localStorage.setItem(API_KEY_KEY, key);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function normalizeEntry(raw) {
+    var entry = {
+      id: raw.id || newId(),
+      word: String(raw.word || '').trim(),
+      context: String(raw.context || ''),
+      source: String(raw.source || ''),
+      headword: String(raw.headword || ''),
+      pos: String(raw.pos || ''),
+      pron: String(raw.pron || ''),
+      defs: [],
+      defStatus: raw.defStatus || '',
+      defNote: raw.defNote || '',
+      suggestions: [],
+      created: typeof raw.created === 'number' ? raw.created : Date.now(),
+      box: typeof raw.box === 'number' ? raw.box : 0,
+      due: typeof raw.due === 'number' ? raw.due : Date.now()
+    };
+    if (Array.isArray(raw.defs)) {
+      for (var i = 0; i < raw.defs.length; i++) {
+        entry.defs.push(String(raw.defs[i]));
+      }
+    }
+    if (Array.isArray(raw.suggestions)) {
+      for (var j = 0; j < raw.suggestions.length; j++) {
+        entry.suggestions.push(String(raw.suggestions[j]));
+      }
+    }
+    return entry;
+  }
+
+  // ---------- Finding words inside text ----------
+  function wordRegex(word) {
+    var escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    escaped = escaped.replace(/ /g, '\\s+');
+    return new RegExp('(^|[^\\p{L}\\p{N}])(' + escaped + ')(?=$|[^\\p{L}\\p{N}])', 'giu');
+  }
+
+  function findMatches(text, word) {
+    var found = [];
+    if (!word) {
+      return found;
+    }
+    var regex = wordRegex(word);
+    var m = regex.exec(text);
+    while (m !== null) {
+      var start = m.index + m[1].length;
+      found.push({ start: start, end: start + m[2].length });
+      m = regex.exec(text);
+    }
+    return found;
+  }
+
+  // Builds the sentence with the word marked, or blanked out for flashcards.
+  function buildContext(context, word, mode) {
+    var frag = document.createDocumentFragment();
+    var matches = findMatches(context, word);
+    var cursor = 0;
+    for (var i = 0; i < matches.length; i++) {
+      var match = matches[i];
+      if (match.start > cursor) {
+        frag.appendChild(document.createTextNode(context.slice(cursor, match.start)));
+      }
+      if (mode === 'blank') {
+        var blank = makeEl('span', 'blank');
+        blank.setAttribute('aria-label', 'blank');
+        frag.appendChild(blank);
+      } else {
+        frag.appendChild(makeEl('mark', 'saved', context.slice(match.start, match.end)));
+      }
+      cursor = match.end;
+    }
+    if (cursor < context.length) {
+      frag.appendChild(document.createTextNode(context.slice(cursor)));
+    }
+    return frag;
+  }
+
+  // ---------- Finding the sentence around a selection ----------
+  function endsWithAbbreviation(text, periodIndex) {
+    var lookback = text.slice(Math.max(0, periodIndex - 8), periodIndex).toLowerCase();
+    for (var i = 0; i < ABBREVIATIONS.length; i++) {
+      var abbr = ABBREVIATIONS[i];
+      if (lookback.length >= abbr.length && lookback.slice(lookback.length - abbr.length) === abbr) {
+        var before = lookback.charAt(lookback.length - abbr.length - 1);
+        if (before === '' || !/[a-z]/.test(before)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function isSentenceBreakAt(text, i) {
+    var ch = text.charAt(i);
+
+    // A blank line ends a paragraph. A single line break does not,
+    // because text copied from PDFs is often wrapped mid-sentence.
+    if (ch === '\n') {
+      if (text.charAt(i - 1) === '\n' || text.charAt(i + 1) === '\n') {
+        return true;
+      }
+      return false;
+    }
+
+    if (ch !== '.' && ch !== '!' && ch !== '?') {
+      return false;
+    }
+
+    var j = i + 1;
+    while (j < text.length && CLOSERS.indexOf(text.charAt(j)) !== -1) {
+      j++;
+    }
+    if (j < text.length && !/\s/.test(text.charAt(j))) {
+      return false;
+    }
+    if (ch === '.' && endsWithAbbreviation(text, i)) {
+      return false;
+    }
+
+    // If the next word starts in lowercase, the sentence probably goes on.
+    var k = j;
+    while (k < text.length && /\s/.test(text.charAt(k))) {
+      k++;
+    }
+    if (k < text.length && /[a-z]/.test(text.charAt(k))) {
+      return false;
+    }
+    return true;
+  }
+
+  function findSentence(text, start, end) {
+    var sentenceStart = 0;
+    for (var i = start - 1; i >= 0; i--) {
+      if (isSentenceBreakAt(text, i)) {
+        sentenceStart = i + 1;
+        while (sentenceStart < text.length && CLOSERS.indexOf(text.charAt(sentenceStart)) !== -1) {
+          sentenceStart++;
+        }
+        break;
+      }
+    }
+
+    var sentenceEnd = text.length;
+    for (var n = end; n < text.length; n++) {
+      if (isSentenceBreakAt(text, n)) {
+        if (text.charAt(n) === '\n') {
+          sentenceEnd = n;
+        } else {
+          sentenceEnd = n + 1;
+          while (sentenceEnd < text.length && CLOSERS.indexOf(text.charAt(sentenceEnd)) !== -1) {
+            sentenceEnd++;
+          }
+        }
+        break;
+      }
+    }
+
+    return text.slice(sentenceStart, sentenceEnd).replace(/\s+/g, ' ').trim();
+  }
+
+  // ---------- Merriam-Webster lookup ----------
+  function applyDefinition(entry, data) {
+    entry.suggestions = [];
+    entry.defs = [];
+    entry.headword = '';
+    entry.pos = '';
+    entry.pron = '';
+
+    if (!Array.isArray(data) || data.length === 0) {
+      entry.defStatus = 'none';
+      entry.defNote = 'No entry found for \u201C' + entry.word + '\u201D.';
+      return;
+    }
+
+    // When nothing matches, MW returns a list of spelling suggestions (strings).
+    if (typeof data[0] === 'string') {
+      for (var s = 0; s < data.length && s < 5; s++) {
+        entry.suggestions.push(data[s]);
+      }
+      entry.defStatus = 'none';
+      entry.defNote = 'No entry found for \u201C' + entry.word + '\u201D.';
+      return;
+    }
+
+    var target = entry.word.toLowerCase();
+    var chosen = null;
+
+    for (var i = 0; i < data.length; i++) {
+      var item = data[i];
+      if (!item || typeof item !== 'object' || !item.meta || !Array.isArray(item.meta.stems)) {
+        continue;
+      }
+      for (var j = 0; j < item.meta.stems.length; j++) {
+        if (String(item.meta.stems[j]).toLowerCase() === target) {
+          chosen = item;
+          break;
+        }
+      }
+      if (chosen) {
+        break;
+      }
+    }
+
+    if (!chosen) {
+      for (var k = 0; k < data.length; k++) {
+        if (data[k] && typeof data[k] === 'object' && Array.isArray(data[k].shortdef) && data[k].shortdef.length > 0) {
+          chosen = data[k];
+          break;
+        }
+      }
+    }
+
+    if (!chosen) {
+      entry.defStatus = 'none';
+      entry.defNote = 'Merriam-Webster had no short definition for \u201C' + entry.word + '\u201D.';
+      return;
+    }
+
+    if (typeof chosen.hw === 'string') {
+      entry.headword = chosen.hw.replace(/\*/g, '');
+    }
+    if (typeof chosen.fl === 'string') {
+      entry.pos = chosen.fl;
+    }
+    if (chosen.hwi && Array.isArray(chosen.hwi.prs) && chosen.hwi.prs.length > 0 && chosen.hwi.prs[0].mw) {
+      entry.pron = chosen.hwi.prs[0].mw;
+    }
+    if (Array.isArray(chosen.shortdef)) {
+      for (var d = 0; d < chosen.shortdef.length && d < 3; d++) {
+        entry.defs.push(String(chosen.shortdef[d]));
+      }
+    }
+
+    if (entry.defs.length > 0) {
+      entry.defStatus = 'ok';
+      entry.defNote = '';
+    } else {
+      entry.defStatus = 'none';
+      entry.defNote = 'Merriam-Webster had no short definition for \u201C' + entry.word + '\u201D.';
+    }
+  }
+
+  async function lookupDefinition(entry) {
+    var key = getApiKey();
+    if (!key) {
+      entry.defStatus = 'nokey';
+      entry.defNote = 'Add your Merriam-Webster key in Settings to fetch definitions.';
+      return;
+    }
+
+    var url = 'https://www.dictionaryapi.com/api/v3/references/collegiate/json/' +
+      encodeURIComponent(entry.word.toLowerCase()) + '?key=' + encodeURIComponent(key);
+
+    try {
+      var response = await fetch(url);
+      var body = await response.text();
+      var data = null;
+      try {
+        data = JSON.parse(body);
+      } catch (parseErr) {
+        data = null;
+      }
+      if (data === null) {
+        entry.defStatus = 'error';
+        entry.defNote = 'Merriam-Webster said: ' + shorten(body, 120);
+        return;
+      }
+      applyDefinition(entry, data);
+    } catch (err) {
+      entry.defStatus = 'error';
+      entry.defNote = 'Couldn\u2019t reach Merriam-Webster. Check your connection and try again.';
+    }
+  }
+
+  // ---------- Views ----------
+  function showView(name) {
+    currentView = name;
+    var names = ['read', 'words', 'review'];
+    for (var i = 0; i < names.length; i++) {
+      var isActive = names[i] === name;
+      $('view-' + names[i]).hidden = !isActive;
+      $('tab-' + names[i]).setAttribute('aria-selected', isActive ? 'true' : 'false');
+    }
+    if (name !== 'read') {
+      clearPending();
+    }
+    if (name === 'words') {
+      renderWords();
+    }
+    if (name === 'review') {
+      if (!session || session.queue.length === 0) {
+        buildSession(false);
+      }
+      renderReview();
+    }
+  }
+
+  function dueCount() {
+    var now = Date.now();
+    var count = 0;
+    for (var i = 0; i < state.words.length; i++) {
+      if (state.words[i].due <= now) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  function updateCounts() {
+    $('wordCount').textContent = state.words.length > 0 ? String(state.words.length) : '';
+    var due = dueCount();
+    var dueEl = $('dueCount');
+    dueEl.textContent = due > 0 ? String(due) : '';
+    if (due > 0) {
+      dueEl.classList.add('due');
+    } else {
+      dueEl.classList.remove('due');
+    }
+    $('keyNote').hidden = getApiKey() !== '';
+  }
+
+  function refreshAll() {
+    renderReader();
+    if (currentView === 'words') {
+      renderWords();
+    }
+    if (currentView === 'review') {
+      renderReview();
+    }
+    updateCounts();
+  }
+
+  // ---------- Read ----------
+  function showReaderMode(mode) {
+    $('readSetup').hidden = mode !== 'setup';
+    $('readerWrap').hidden = mode !== 'reading';
+    if (mode === 'setup') {
+      clearPending();
+    }
+  }
+
+  function renderReader() {
+    var reader = $('reader');
+    var text = state.reader.text;
+    reader.textContent = '';
+
+    if (!text) {
+      showReaderMode('setup');
+      return;
+    }
+
+    // Collect every saved word that appears in this text.
+    var ranges = [];
+    var seen = {};
+    for (var i = 0; i < state.words.length; i++) {
+      var key = state.words[i].word.toLowerCase();
+      if (seen[key]) {
+        continue;
+      }
+      seen[key] = true;
+      var matches = findMatches(text, state.words[i].word);
+      for (var j = 0; j < matches.length; j++) {
+        ranges.push(matches[j]);
+      }
+    }
+    ranges.sort(function (a, b) {
+      return a.start - b.start;
+    });
+
+    var cursor = 0;
+    for (var r = 0; r < ranges.length; r++) {
+      var range = ranges[r];
+      if (range.start < cursor) {
+        continue;
+      }
+      if (range.start > cursor) {
+        reader.appendChild(document.createTextNode(text.slice(cursor, range.start)));
+      }
+      reader.appendChild(makeEl('mark', 'saved', text.slice(range.start, range.end)));
+      cursor = range.end;
+    }
+    if (cursor < text.length) {
+      reader.appendChild(document.createTextNode(text.slice(cursor)));
+    }
+
+    var sourceEl = $('readerSource');
+    sourceEl.textContent = '';
+    var source = state.reader.source;
+    if (/^https?:\/\//i.test(source)) {
+      var link = makeEl('a', '', shorten(source, 60));
+      link.href = source;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      sourceEl.appendChild(link);
+    } else {
+      sourceEl.textContent = source;
+    }
+
+    showReaderMode('reading');
+  }
+
+  function isTrimChar(ch) {
+    return /\s/.test(ch) || TRIM_CHARS.indexOf(ch) !== -1;
+  }
+
+  function clearPending() {
+    pending = null;
+    $('saveBar').hidden = true;
+  }
+
+  function onSelectionChange() {
+    var sel = window.getSelection();
+    var reader = $('reader');
+
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
+      if (!barPressed) {
+        clearPending();
+      }
+      return;
+    }
+
+    var range = sel.getRangeAt(0);
+    if (!reader.contains(range.commonAncestorContainer)) {
+      if (!barPressed) {
+        clearPending();
+      }
+      return;
+    }
+
+    // Work out where the selection sits in the raw text.
+    var before = document.createRange();
+    before.selectNodeContents(reader);
+    before.setEnd(range.startContainer, range.startOffset);
+    var text = state.reader.text;
+    var start = before.toString().length;
+    var end = start + range.toString().length;
+
+    while (start < end && isTrimChar(text.charAt(start))) {
+      start++;
+    }
+    while (end > start && isTrimChar(text.charAt(end - 1))) {
+      end--;
+    }
+
+    var phrase = text.slice(start, end).replace(/\s+/g, ' ');
+    if (phrase === '' || phrase.split(' ').length > MAX_PHRASE_WORDS) {
+      if (!barPressed) {
+        clearPending();
+      }
+      return;
+    }
+
+    pending = { word: phrase, start: start, end: end };
+    $('saveContext').textContent = findSentence(text, start, end);
+    $('saveWordBtn').textContent = 'Save \u201C' + shorten(phrase, 24) + '\u201D';
+    $('saveBar').hidden = false;
+  }
+
+  async function saveSelectedWord() {
+    var p = pending;
+    if (!p) {
+      return;
+    }
+
+    var context = findSentence(state.reader.text, p.start, p.end);
+
+    for (var i = 0; i < state.words.length; i++) {
+      var existing = state.words[i];
+      if (existing.word.toLowerCase() === p.word.toLowerCase() && existing.context === context) {
+        showToast('Already saved from this sentence.');
+        barPressed = false;
+        return;
+      }
+    }
+
+    var entry = normalizeEntry({
+      word: p.word,
+      context: context,
+      source: state.reader.source
+    });
+    state.words.push(entry);
+    saveState();
+
+    var selection = window.getSelection();
+    if (selection) {
+      selection.removeAllRanges();
+    }
+    barPressed = false;
+    clearPending();
+    refreshAll();
+
+    if (getApiKey()) {
+      showToast('Saved \u201C' + shorten(entry.word, 30) + '\u201D. Looking up the definition\u2026');
+    } else {
+      showToast('Saved \u201C' + shorten(entry.word, 30) + '\u201D. Add a Merriam-Webster key in Settings to get definitions.');
+    }
+
+    await lookupDefinition(entry);
+    saveState();
+    refreshAll();
+
+    if (entry.defStatus === 'ok') {
+      showToast('Definition added for \u201C' + shorten(entry.word, 30) + '\u201D.');
+    } else if (entry.defStatus === 'none' || entry.defStatus === 'error') {
+      showToast(entry.defNote);
+    }
+  }
+
+  // ---------- Words list ----------
+  function entryMatchesQuery(entry, query) {
+    if (query === '') {
+      return true;
+    }
+    var haystack = (entry.word + ' ' + entry.context + ' ' + entry.defs.join(' ') + ' ' + entry.source).toLowerCase();
+    return haystack.indexOf(query) !== -1;
+  }
+
+  function renderWords() {
+    var list = $('wordList');
+    list.textContent = '';
+
+    if (state.words.length === 0) {
+      var empty = makeEl('li', 'empty', 'No words yet. Paste something in the Read tab, select a word, and save it.');
+      list.appendChild(empty);
+      return;
+    }
+
+    var query = $('wordSearch').value.trim().toLowerCase();
+    var sorted = state.words.slice().sort(function (a, b) {
+      return b.created - a.created;
+    });
+
+    var shown = 0;
+    for (var i = 0; i < sorted.length; i++) {
+      if (!entryMatchesQuery(sorted[i], query)) {
+        continue;
+      }
+      list.appendChild(buildWordItem(sorted[i]));
+      shown++;
+    }
+
+    if (shown === 0) {
+      list.appendChild(makeEl('li', 'empty', 'Nothing matches that search.'));
+    }
+  }
+
+  function buildWordItem(entry) {
+    var li = makeEl('li');
+
+    var head = makeEl('div', 'word-head');
+    head.appendChild(makeEl('span', 'word-title', entry.word));
+    if (entry.pos) {
+      head.appendChild(makeEl('span', 'word-pos', entry.pos));
+    }
+    if (entry.pron) {
+      head.appendChild(makeEl('span', 'word-pron', '\\' + entry.pron + '\\'));
+    }
+    if (entry.headword && entry.headword.toLowerCase() !== entry.word.toLowerCase()) {
+      head.appendChild(makeEl('span', 'word-from', 'form of ' + entry.headword));
+    }
+    li.appendChild(head);
+
+    if (entry.defs.length > 0) {
+      var defList = makeEl('ol', entry.defs.length === 1 ? 'defs single' : 'defs');
+      for (var d = 0; d < entry.defs.length; d++) {
+        defList.appendChild(makeEl('li', '', entry.defs[d]));
+      }
+      li.appendChild(defList);
+    } else {
+      var note = entry.defNote || 'No definition yet.';
+      if (entry.suggestions.length > 0) {
+        note = note + ' Did you mean: ' + entry.suggestions.join(', ') + '?';
+      }
+      li.appendChild(makeEl('p', 'note', note));
+    }
+
+    if (entry.context) {
+      var context = makeEl('p', 'context');
+      context.appendChild(buildContext(entry.context, entry.word, 'mark'));
+      li.appendChild(context);
+    }
+
+    if (entry.source) {
+      li.appendChild(makeEl('p', 'source', entry.source));
+    }
+
+    var actions = makeEl('div', 'actions');
+
+    var lookupBtn = makeEl('button', 'link-btn', entry.defs.length > 0 ? 'Look up again' : 'Look up definition');
+    lookupBtn.type = 'button';
+    lookupBtn.addEventListener('click', async function () {
+      lookupBtn.disabled = true;
+      lookupBtn.textContent = 'Looking up\u2026';
+      await lookupDefinition(entry);
+      saveState();
+      refreshAll();
+      if (entry.defStatus !== 'ok') {
+        showToast(entry.defNote);
+      }
+    });
+    actions.appendChild(lookupBtn);
+
+    var editBtn = makeEl('button', 'link-btn', 'Edit');
+    editBtn.type = 'button';
+    editBtn.addEventListener('click', function () {
+      openEntryDialog(entry);
+    });
+    actions.appendChild(editBtn);
+
+    var deleteBtn = makeEl('button', 'link-btn danger', 'Delete');
+    deleteBtn.type = 'button';
+    deleteBtn.addEventListener('click', function () {
+      if (!window.confirm('Delete \u201C' + entry.word + '\u201D?')) {
+        return;
+      }
+      var kept = [];
+      for (var k = 0; k < state.words.length; k++) {
+        if (state.words[k].id !== entry.id) {
+          kept.push(state.words[k]);
+        }
+      }
+      state.words = kept;
+      saveState();
+      refreshAll();
+    });
+    actions.appendChild(deleteBtn);
+
+    li.appendChild(actions);
+    return li;
+  }
+
+  // ---------- Add / edit dialog ----------
+  function openEntryDialog(entry) {
+    editingId = entry ? entry.id : null;
+    $('entryTitle').textContent = entry ? 'Edit word' : 'Add a word';
+    $('edWord').value = entry ? entry.word : '';
+    $('edContext').value = entry ? entry.context : '';
+    $('edDefs').value = entry ? entry.defs.join('\n') : '';
+    $('edSource').value = entry ? entry.source : '';
+    $('entryDialog').showModal();
+    $('edWord').focus();
+  }
+
+  async function submitEntryForm(event) {
+    event.preventDefault();
+
+    var word = $('edWord').value.replace(/\s+/g, ' ').trim();
+    if (word === '') {
+      $('edWord').focus();
+      return;
+    }
+    var context = $('edContext').value.replace(/\s+/g, ' ').trim();
+    var source = $('edSource').value.trim();
+
+    var defs = [];
+    var lines = $('edDefs').value.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (line !== '') {
+        defs.push(line);
+      }
+    }
+
+    var entry = editingId ? findById(editingId) : null;
+    var isNew = false;
+    if (!entry) {
+      entry = normalizeEntry({ word: word });
+      state.words.push(entry);
+      isNew = true;
+    }
+
+    var defsChanged = defs.join('\n') !== entry.defs.join('\n');
+    entry.word = word;
+    entry.context = context;
+    entry.source = source;
+    if (defsChanged) {
+      entry.defs = defs;
+      if (defs.length > 0) {
+        entry.defStatus = 'manual';
+        entry.defNote = '';
+        entry.headword = '';
+        entry.pos = '';
+        entry.pron = '';
+      }
+    }
+
+    $('entryDialog').close();
+    saveState();
+    refreshAll();
+
+    if (entry.defs.length === 0 && (isNew || defsChanged)) {
+      await lookupDefinition(entry);
+      saveState();
+      refreshAll();
+      if (entry.defStatus !== 'ok') {
+        showToast(entry.defNote);
+      }
+    }
+  }
+
+  // ---------- Review ----------
+  function buildSession(includeAll) {
+    var now = Date.now();
+    var due = [];
+    for (var i = 0; i < state.words.length; i++) {
+      if (includeAll || state.words[i].due <= now) {
+        due.push(state.words[i]);
+      }
+    }
+    due.sort(function (a, b) {
+      return a.due - b.due;
+    });
+
+    var queue = [];
+    for (var j = 0; j < due.length; j++) {
+      queue.push(due[j].id);
+    }
+    session = { queue: queue, revealed: false };
+  }
+
+  function nextDueText() {
+    var soonest = null;
+    for (var i = 0; i < state.words.length; i++) {
+      if (soonest === null || state.words[i].due < soonest) {
+        soonest = state.words[i].due;
+      }
+    }
+    if (soonest === null) {
+      return '';
+    }
+    var days = Math.round((soonest - startOfDayPlus(0)) / 86400000);
+    if (days <= 1) {
+      return 'The next card is due tomorrow.';
+    }
+    return 'The next card is due in ' + days + ' days.';
+  }
+
+  function renderReview() {
+    var root = $('reviewBody');
+    root.textContent = '';
+
+    if (state.words.length === 0) {
+      root.appendChild(makeEl('p', 'empty', 'No cards yet. Save a word from the Read tab and it will show up here.'));
+      return;
+    }
+
+    if (!session) {
+      buildSession(false);
+    }
+
+    // Skip any cards that were deleted mid-session.
+    while (session.queue.length > 0 && !findById(session.queue[0])) {
+      session.queue.shift();
+    }
+
+    if (session.queue.length === 0) {
+      root.appendChild(makeEl('h2', '', 'All caught up'));
+      root.appendChild(makeEl('p', 'note', nextDueText()));
+      var practice = makeEl('button', 'btn quiet', 'Practice every card');
+      practice.type = 'button';
+      practice.addEventListener('click', function () {
+        buildSession(true);
+        renderReview();
+      });
+      root.appendChild(practice);
+      return;
+    }
+
+    var entry = findById(session.queue[0]);
+    var revealed = session.revealed;
+
+    root.appendChild(makeEl('p', 'progress', session.queue.length + (session.queue.length === 1 ? ' card left' : ' cards left')));
+
+    var card = makeEl('div', 'index-card');
+    var cardText = makeEl('p', 'card-text');
+    if (entry.context) {
+      cardText.appendChild(buildContext(entry.context, entry.word, revealed ? 'mark' : 'blank'));
+    } else {
+      cardText.textContent = entry.word;
+    }
+    card.appendChild(cardText);
+
+    if (revealed) {
+      var answer = makeEl('div', 'answer');
+
+      var head = makeEl('div', 'word-head');
+      head.appendChild(makeEl('span', 'word-title', entry.word));
+      if (entry.pos) {
+        head.appendChild(makeEl('span', 'word-pos', entry.pos));
+      }
+      if (entry.pron) {
+        head.appendChild(makeEl('span', 'word-pron', '\\' + entry.pron + '\\'));
+      }
+      if (entry.headword && entry.headword.toLowerCase() !== entry.word.toLowerCase()) {
+        head.appendChild(makeEl('span', 'word-from', 'form of ' + entry.headword));
+      }
+      answer.appendChild(head);
+
+      if (entry.defs.length > 0) {
+        var defList = makeEl('ol', entry.defs.length === 1 ? 'defs single' : 'defs');
+        for (var d = 0; d < entry.defs.length; d++) {
+          defList.appendChild(makeEl('li', '', entry.defs[d]));
+        }
+        answer.appendChild(defList);
+      } else {
+        answer.appendChild(makeEl('p', 'note', 'No definition saved. Add one from the Words tab.'));
+      }
+
+      if (entry.source) {
+        answer.appendChild(makeEl('p', 'source', entry.source));
+      }
+      card.appendChild(answer);
+    }
+    root.appendChild(card);
+
+    var actions = makeEl('div', 'card-actions');
+    if (!revealed) {
+      var showBtn = makeEl('button', 'btn', 'Show answer');
+      showBtn.type = 'button';
+      showBtn.addEventListener('click', revealCard);
+      actions.appendChild(showBtn);
+    } else {
+      var missBtn = makeEl('button', 'btn miss', 'Missed it');
+      missBtn.type = 'button';
+      missBtn.addEventListener('click', function () {
+        gradeCard(false);
+      });
+      var hitBtn = makeEl('button', 'btn hit', 'Got it');
+      hitBtn.type = 'button';
+      hitBtn.addEventListener('click', function () {
+        gradeCard(true);
+      });
+      actions.appendChild(missBtn);
+      actions.appendChild(hitBtn);
+    }
+    root.appendChild(actions);
+
+    root.appendChild(makeEl('p', 'keys', 'Keyboard: Space shows the answer, 1 is missed, 2 is got it.'));
+  }
+
+  function revealCard() {
+    if (!session || session.queue.length === 0) {
+      return;
+    }
+    session.revealed = true;
+    renderReview();
+  }
+
+  function gradeCard(gotIt) {
+    if (!session || session.queue.length === 0 || !session.revealed) {
+      return;
+    }
+    var id = session.queue.shift();
+    var entry = findById(id);
+
+    if (entry) {
+      if (gotIt) {
+        entry.box = Math.min(entry.box + 1, MAX_BOX);
+        entry.due = startOfDayPlus(INTERVAL_DAYS[entry.box]);
+      } else {
+        entry.box = 0;
+        entry.due = Date.now();
+        session.queue.push(id);   // see it again before the session ends
+      }
+      saveState();
+    }
+
+    session.revealed = false;
+    renderReview();
+    updateCounts();
+  }
+
+  function onKeyDown(event) {
+    if (currentView !== 'review') {
+      return;
+    }
+    if ($('settingsDialog').open || $('entryDialog').open) {
+      return;
+    }
+    var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea') {
+      return;
+    }
+    if (!session || session.queue.length === 0) {
+      return;
+    }
+
+    if (!session.revealed) {
+      if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        revealCard();
+      }
+      return;
+    }
+
+    if (event.key === '1') {
+      gradeCard(false);
+    } else if (event.key === '2') {
+      gradeCard(true);
+    }
+  }
+
+  // ---------- Settings, export, import ----------
+  function openSettings() {
+    $('keyInput').value = getApiKey();
+    $('settingsDialog').showModal();
+  }
+
+  function exportWords() {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var stamp = new Date().toISOString().slice(0, 10);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'word-log-' + stamp + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(url);
+    }, 1000);
+  }
+
+  function importWords(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var parsed = JSON.parse(String(reader.result));
+        if (!parsed || !Array.isArray(parsed.words)) {
+          showToast('That file doesn\u2019t look like a Word log export.');
+          return;
+        }
+        var added = 0;
+        for (var i = 0; i < parsed.words.length; i++) {
+          var incoming = normalizeEntry(parsed.words[i]);
+          if (incoming.word === '' || findById(incoming.id)) {
+            continue;
+          }
+          state.words.push(incoming);
+          added++;
+        }
+        saveState();
+        refreshAll();
+        showToast('Imported ' + added + (added === 1 ? ' word.' : ' words.'));
+      } catch (err) {
+        showToast('Couldn\u2019t read that file.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- Wire everything up ----------
+  function init() {
+    loadState();
+
+    var tabs = document.querySelectorAll('.tab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].addEventListener('click', function (event) {
+        showView(event.currentTarget.getAttribute('data-view'));
+      });
+    }
+
+    $('startReading').addEventListener('click', function () {
+      var text = $('pasteInput').value.replace(/\r\n?/g, '\n').trim();
+      if (text === '') {
+        showToast('Paste some text first.');
+        return;
+      }
+      state.reader = { text: text, source: $('sourceInput').value.trim() };
+      saveState();
+      renderReader();
+    });
+
+    $('editText').addEventListener('click', function () {
+      $('pasteInput').value = state.reader.text;
+      $('sourceInput').value = state.reader.source;
+      showReaderMode('setup');
+    });
+
+    document.addEventListener('selectionchange', onSelectionChange);
+
+    var saveBar = $('saveBar');
+    saveBar.addEventListener('pointerdown', function () {
+      barPressed = true;
+    });
+    saveBar.addEventListener('pointerup', function () {
+      setTimeout(function () {
+        barPressed = false;
+      }, 600);
+    });
+    saveBar.addEventListener('pointercancel', function () {
+      barPressed = false;
+    });
+    $('saveWordBtn').addEventListener('click', saveSelectedWord);
+
+    $('wordSearch').addEventListener('input', renderWords);
+    $('addManual').addEventListener('click', function () {
+      openEntryDialog(null);
+    });
+    $('entryForm').addEventListener('submit', submitEntryForm);
+    $('edCancel').addEventListener('click', function () {
+      $('entryDialog').close();
+    });
+
+    $('settingsBtn').addEventListener('click', openSettings);
+    $('keyNoteBtn').addEventListener('click', openSettings);
+    $('closeSettings').addEventListener('click', function () {
+      $('settingsDialog').close();
+    });
+    $('saveKey').addEventListener('click', function () {
+      var ok = setApiKey($('keyInput').value.trim());
+      updateCounts();
+      showToast(ok ? 'Key saved on this device.' : 'This browser blocked saving the key.');
+    });
+    $('exportBtn').addEventListener('click', exportWords);
+    $('importBtn').addEventListener('click', function () {
+      $('importFile').click();
+    });
+    $('importFile').addEventListener('change', function (event) {
+      var file = event.target.files && event.target.files[0];
+      if (file) {
+        importWords(file);
+      }
+      event.target.value = '';
+    });
+
+    document.addEventListener('keydown', onKeyDown);
+
+    if (state.reader.text) {
+      $('pasteInput').value = state.reader.text;
+      $('sourceInput').value = state.reader.source;
+    }
+    refreshAll();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
